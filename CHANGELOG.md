@@ -5,6 +5,20 @@ This file is used to list changes made in each version of the users cookbook.
 Standardise files with files in sous-chefs/repo-management
 Standardise files with files in sous-chefs/repo-management
 
+## [9.1.0](https://github.com/sous-chefs/users/compare/v9.0.0...v9.1.0) (2026-12-23)
+
+
+### Features
+
+* manage supplementary groups and combine public key sources reliably ([#532](https://github.com/sous-chefs/users/issues/532)) ([45ba2ed](https://github.com/sous-chefs/users/commit/45ba2ed699c9ae2cb3a41d8b47d065bba0d66edb))
+* validate home bases and support externally managed supplementary groups ([#533](https://github.com/sous-chefs/users/issues/533)) ([0d58e61](https://github.com/sous-chefs/users/commit/0d58e611d94d9e9be70d81b528b38d60b0a056df))
+* validate user records and support platform shells and home defaults ([#531](https://github.com/sous-chefs/users/issues/531)) ([c2d1d0b](https://github.com/sous-chefs/users/commit/c2d1d0bd0dd91e5899230b60aa5b257a1d8ebcf7))
+
+
+### Bug Fixes
+
+* respect unmanaged homes and detect remote home directories ([#529](https://github.com/sous-chefs/users/issues/529)) ([e6d06b8](https://github.com/sous-chefs/users/commit/e6d06b8884e79f187445903a7f06b8a41ca72f70))
+
 ## [9.0.0](https://github.com/sous-chefs/users/compare/v8.1.24...v9.0.0) (2026-05-14)
 
 

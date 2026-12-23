@@ -72,4 +72,38 @@ describe 'users_manage defaults' do
       chef_run
     end
   end
+
+  context 'with a trailing slash and externally managed supplementary groups' do
+    recipe do
+      users_manage 'staff' do
+        home_base '/srv/team/'
+        manage_supplementary_groups false
+        create_supplementary_groups true
+        users [{ id: 'dev', groups: %w(staff external) }]
+      end
+    end
+
+    it 'joins paths once and manages membership only for the selected group' do
+      stub_command('getent group staff').and_return(false)
+      is_expected.to create_user('dev').with(home: '/srv/team/dev')
+      is_expected.to manage_group('staff').with(members: ['dev'], append: true)
+      is_expected.not_to create_group('external')
+      is_expected.not_to manage_group('external')
+    end
+  end
+
+  ['relative', '/srv/../other', ''].each do |base|
+    context "with invalid home_base #{base.inspect}" do
+      recipe do
+        users_manage 'staff' do
+          home_base base
+          users [{ id: 'dev', groups: ['staff'] }]
+        end
+      end
+
+      it 'fails before creating accounts' do
+        expect { chef_run }.to raise_error(ArgumentError, /home_base/)
+      end
+    end
+  end
 end

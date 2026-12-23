@@ -81,6 +81,14 @@ end
 
 ## Supplementary groups and authorized keys
 
+Use an absolute `home_base` without parent references. A trailing slash is
+optional. Explicit user home paths still take precedence.
+
+Set `manage_supplementary_groups false` when another system manages secondary
+memberships. Only membership of the selected group is updated. This overrides
+`create_supplementary_groups` and leaves existing secondary memberships intact.
+The default is true. Primary group creation is unaffected.
+
 Set `create_supplementary_groups true` to create missing groups listed by matching users.
 Existing members are preserved. By default only existing supplementary groups are updated.
 

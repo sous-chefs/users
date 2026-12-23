@@ -28,6 +28,7 @@ property :home_base, String, description: 'Base directory for accounts without a
 property :group_id, Integer, description: 'numeric id of the group to create, default is to allow the OS to pick next.'
 property :users, Array, description: 'Array of Hashes that contains all the users that you want to create with the users cookbook.', default: []
 property :cookbook, String, description: 'name of the cookbook that the authorized_keys template should be found in.', default: 'users'
+property :manage_supplementary_groups, [true, false], default: true
 property :create_supplementary_groups, [true, false], default: false
 property :manage_nfs_home_dirs, [true, false], description: 'specifies if home_dirs should be managed when they are located on a NFS share.', default: true
 property :system, [true, false], description: 'specifies if the group should be a system group. See the -r option of groupadd', default: false
@@ -36,6 +37,11 @@ property :data_bag, String, deprecated: 'The data_bag property has been deprecat
 
 action :create do
   validate_users!
+  base = new_resource.home_base || home_basedir
+  unless base.start_with?('/') && !base.split('/').include?('..') && !base.match?(/[\0\r\n]/)
+    raise ArgumentError, 'home_base must be an absolute directory without parent references or line breaks'
+  end
+
   users_groups = {}
   users_groups[new_resource.group_name] = []
 
@@ -63,14 +69,15 @@ action :create do
     next if user[:action] == 'remove'
 
     username = user[:username] || user[:id]
-    user[:groups].each do |group|
+    groups = new_resource.manage_supplementary_groups ? user[:groups].uniq : [new_resource.group_name]
+    groups.each do |group|
       users_groups[group] = [] unless users_groups.key?(group)
       users_groups[group] << username
     end
 
     # Set home to location in data bag,
     # or a reasonable default ($home_basedir/$user).
-    home_dir = user[:home] || "#{new_resource.home_base || home_basedir}/#{username}"
+    home_dir = user[:home] || ::File.join(base, username)
 
     # check whether home dir is null
     manage_home = user[:manage_home] != false && manage_home_files?(home_dir)

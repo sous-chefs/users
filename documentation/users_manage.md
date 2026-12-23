@@ -78,3 +78,17 @@ users_manage 'retired' do
   action :remove
 end
 ```
+
+## Supplementary groups and authorized keys
+
+Set `create_supplementary_groups true` to create missing groups listed by matching users.
+Existing members are preserved. By default only existing supplementary groups are updated.
+
+Set `authorized_keys_owner`, `authorized_keys_group` and `authorized_keys_mode` on a user
+record to override the authorized keys file settings. The defaults remain the account
+owner, its usual group and mode `0600`. These options do not change the .ssh directory.
+
+HTTPS key sources and local entries are combined in order. Exact duplicate lines are
+removed. An HTTP error stops the converge before replacing the authorized keys file.
+An empty successful response contributes no keys.
+Use public URLs without secrets. HTTP retries can log request URLs.

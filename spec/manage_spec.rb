@@ -60,6 +60,11 @@ describe 'users_manage' do
   step_into :users_manage
   platform 'ubuntu'
 
+  before do
+    allow(Chef::HTTP).to receive(:new).and_call_original
+    allow(Chef::HTTP).to receive(:new).with('https://github.com').and_return(double(get: "fixture-key\n"))
+  end
+
   context 'running with "user_manage testgroup"' do
     recipe do
       users_manage 'testgroup' do

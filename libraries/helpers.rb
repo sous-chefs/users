@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'uri'
+
 module Users
   # Helpers for Users
   module Helpers
@@ -31,14 +33,17 @@ module Users
     end
 
     def keys_from_url(url)
-      host = url.split('/')[0..2].join('/')
-      path = url.split('/')[3..-1].join('/')
-      begin
-        response = Chef::HTTP.new(host).get(path)
-        response.split("\n")
-      rescue Net::HTTPClientException => e
-        p "request: #{host}#{path}, error: #{e}"
-      end
+      uri = URI.parse(url)
+      raise ArgumentError, 'Expected an HTTPS public key URL' unless uri.is_a?(URI::HTTPS) && uri.host && !uri.userinfo
+
+      response = Chef::HTTP.new(uri.origin).get(uri.request_uri)
+      raise "Empty HTTP body fetching public keys from #{uri.host}" if response.nil?
+
+      response.lines(chomp: true).reject { |line| line.strip.empty? }
+    rescue URI::InvalidURIError
+      raise ArgumentError, 'Invalid public key URL', cause: nil
+    rescue Net::HTTPExceptions, OpenSSL::SSL::SSLError, SocketError, Timeout::Error, IOError, SystemCallError
+      raise "Unable to fetch public keys from #{uri.host}", cause: nil
     end
 
     # Determines if the user's shell is valid on the machine, otherwise

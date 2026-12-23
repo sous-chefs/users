@@ -28,6 +28,7 @@ property :home_base, String, description: 'Base directory for accounts without a
 property :group_id, Integer, description: 'numeric id of the group to create, default is to allow the OS to pick next.'
 property :users, Array, description: 'Array of Hashes that contains all the users that you want to create with the users cookbook.', default: []
 property :cookbook, String, description: 'name of the cookbook that the authorized_keys template should be found in.', default: 'users'
+property :create_supplementary_groups, [true, false], default: false
 property :manage_nfs_home_dirs, [true, false], description: 'specifies if home_dirs should be managed when they are located on a NFS share.', default: true
 property :system, [true, false], description: 'specifies if the group should be a system group. See the -r option of groupadd', default: false
 # Deprecated properties
@@ -145,16 +146,9 @@ action :create do
         not_if { user[:ssh_keys].nil? && user[:ssh_private_key].nil? && user[:ssh_public_key].nil? }
       end
 
-      # loop over the keys and if we have a URL we should add each key
-      # from the url response and append it to the list of keys
-      ssh_keys = []
-      Array(user[:ssh_keys]).each do |key|
-        if key.start_with?('https')
-          ssh_keys += keys_from_url(key)
-        else
-          ssh_keys << key
-        end
-      end
+      ssh_keys = Array(user[:ssh_keys]).flat_map do |key|
+        key.start_with?('https://') ? keys_from_url(key) : [key]
+      end.uniq
 
       # use the keyfile defined in the databag or fallback to the standard file in the home dir
       key_file = user[:authorized_keys_file] || "#{home_dir}/.ssh/authorized_keys"
@@ -162,13 +156,9 @@ action :create do
       template key_file do
         source 'authorized_keys.erb'
         cookbook new_resource.cookbook
-        owner user[:uid] ? user[:uid].to_i : username
-        if user[:gid] && !primary_gid(user).is_a?(Numeric)
-          group primary_gid(user)
-        else
-          group get_default_group(user)
-        end
-        mode '0600'
+        owner user[:authorized_keys_owner] || (user[:uid] ? user[:uid].to_i : username)
+        group user[:authorized_keys_group] || (user[:gid] && !primary_gid(user).is_a?(Numeric) ? primary_gid(user) : get_default_group(user))
+        mode user[:authorized_keys_mode] || '0600'
         sensitive true
         # ssh_keys should be a combination of user['ssh_keys'] and any keys
         # returned from a specified URL
@@ -195,6 +185,7 @@ action :create do
       if user[:ssh_private_key]
         key_type = pubkey_type || 'rsa'
         template "#{home_dir}/.ssh/id_#{key_type}" do
+          sensitive true
           source 'private_key.erb'
           cookbook new_resource.cookbook
           owner user[:uid] ? user[:uid].to_i : username
@@ -213,10 +204,11 @@ action :create do
   end
   # Populating users to appropriates groups
   users_groups.each do |group, user|
+    create_group = new_resource.create_supplementary_groups && group != new_resource.group_name
     group group do
       members user
       append true
-      action :manage # Do nothing if group doesn't exist
+      action(create_group ? :create : :manage)
     end
   end
 end

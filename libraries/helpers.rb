@@ -7,11 +7,20 @@ module Users
     #
     # @return [String]
     def fs_type(mount)
-      # Doesn't support macosx
-      stat = shell_out("stat -f -L -c %T #{mount} 2>&1")
-      stat.stdout.chomp
-    rescue
-      'none'
+      path = ::File.expand_path(mount)
+      if platform_family?('mac_os_x')
+        mounts = shell_out('/sbin/mount').stdout.lines.filter_map do |line|
+          match = line.match(/ on (.+) \(([^,)]+)/)
+          next unless match && (path == match[1] || path.start_with?(::File.join(match[1], '')))
+
+          [match[1], match[2]]
+        end
+        return mounts.max_by { |point, _| point.length }&.last
+      end
+
+      path = ::File.dirname(path) until ::File.exist?(path) || path == '/'
+      stat = shell_out('stat', '-f', '-L', '-c', '%T', '--', path)
+      stat.exitstatus.zero? ? stat.stdout.chomp : 'none'
     end
 
     # Determines if provided mount point is remote.

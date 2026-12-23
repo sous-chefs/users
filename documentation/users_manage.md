@@ -15,12 +15,21 @@ of user hashes or data bag search results.
 | Property               | Type          | Default   | Description                                      |
 |------------------------|---------------|-----------|--------------------------------------------------|
 | `group_name`           | String        | name      | Group name to manage                             |
+| `home_base`            | String        | platform  | Base path for users without an explicit home     |
 | `group_id`             | Integer       | nil       | Numeric group id                                 |
 | `users`                | Array         | `[]`      | User hashes to evaluate for the managed group    |
 | `cookbook`             | String        | `'users'` | Cookbook containing SSH key templates            |
 | `manage_nfs_home_dirs` | true, false   | `true`    | Manage home files when the home is on NFS        |
 | `system`               | true, false   | `false`   | Create the managed group as a system group       |
 | `data_bag`             | String        | nil       | Deprecated; pass data bag search results instead |
+
+Each record needs a groups array and a username or id. The resource checks all records
+before changing accounts. Pass search results to users when using a data bag.
+
+Set shell to a path or a map such as `{ ubuntu: '/bin/bash', mac_os_x: '/bin/zsh', default: '/bin/sh' }`.
+Lookup checks the platform, then the platform family, then the default. An unavailable shell
+falls back to /bin/sh. The home_base property changes the base for calculated paths.
+On macOS the account provider still chooses the account home.
 
 ## Examples
 

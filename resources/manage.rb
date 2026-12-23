@@ -18,6 +18,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+require 'etc'
+
 provides :users_manage
 unified_mode true
 
@@ -68,7 +70,7 @@ action :create do
     home_dir = user[:home] || "#{home_basedir}/#{username}"
 
     # check whether home dir is null
-    manage_home = !(home_dir == '/dev/null')
+    manage_home = user[:manage_home] != false && manage_home_files?(home_dir)
 
     # The user block will fail if its primary group doesn't exist.
     # See the -g option limitations in man 8 useradd for an explanation.
@@ -122,7 +124,7 @@ action :create do
       end
     end
 
-    if manage_home_files?(home_dir, username)
+    if manage_home
       Chef::Log.debug("Managing home files for #{username}")
       directory home_dir do
         mode user[:homedir_mode]
@@ -220,9 +222,11 @@ action :remove do
   new_resource.users.each do |user|
     next unless (user[:groups].include? new_resource.group_name) && (user[:action] == 'remove' unless user[:action].nil?)
 
-    user user[:username] || user[:id] do
+    username = user[:username] || user[:id]
+    remove_home = user[:manage_home] == true && user[:home] != '/dev/null' && removable_home?(username)
+    user username do
       action :remove
-      manage_home user[:manage_home] || false
+      manage_home remove_home
       force user[:force] || false
     end
   end
@@ -232,15 +236,13 @@ action_class do
   include ::Users::Helpers
   include ::Users::OsxHelper
 
-  def manage_home_files?(home_dir, _user)
-    # Don't manage home dir if it's NFS mount
-    # and manage_nfs_home_dirs is disabled
-    if home_dir == '/dev/null'
-      false
-    elsif fs_remote?(home_dir)
-      new_resource.manage_nfs_home_dirs ? true : false
-    else
-      true
-    end
+  def removable_home?(username)
+    manage_home_files?(::Etc.getpwnam(username).dir)
+  rescue ArgumentError
+    false # The account no longer exists.
+  end
+
+  def manage_home_files?(home_dir)
+    home_dir != '/dev/null' && (new_resource.manage_nfs_home_dirs || !fs_remote?(home_dir))
   end
 end

@@ -160,7 +160,7 @@ default['usermanagement']['users'] = [
 Other potential fields (optional):
 
 - `home`: _String_ User's home directory. If not assigned, will be set based on platform and username.
-- `manage_home`: _True, False_ Creates/removes the home directory. Defaults to false.
+- `manage_home`: _True, False_ Defaults to true on creation and false on removal. Set false to skip home creation and file management. The cookbook never manages /dev/null.
 - `homedir_mode`: _String, Integer_ Modifies a user's home directory permissions.
 - `no_user_group`: _True, False_ Specifies if the user needs to get a group with the name of the users. Defaults to false.
 - `action`: _String_ Supported actions are one's supported by the [user](https://docs.chef.io/resource_user.html#actions) resource. If not specified, the default action is `create`.

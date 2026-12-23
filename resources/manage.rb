@@ -24,6 +24,7 @@ provides :users_manage
 unified_mode true
 
 property :group_name, String, description: 'name of the group to create, defaults to resource name', name_property: true
+property :home_base, String, description: 'Base directory for accounts without an explicit home.'
 property :group_id, Integer, description: 'numeric id of the group to create, default is to allow the OS to pick next.'
 property :users, Array, description: 'Array of Hashes that contains all the users that you want to create with the users cookbook.', default: []
 property :cookbook, String, description: 'name of the cookbook that the authorized_keys template should be found in.', default: 'users'
@@ -33,6 +34,7 @@ property :system, [true, false], description: 'specifies if the group should be 
 property :data_bag, String, deprecated: 'The data_bag property has been deprecated, please see upgrading.md for more information. The property will be removed in the next major release.'
 
 action :create do
+  validate_users!
   users_groups = {}
   users_groups[new_resource.group_name] = []
 
@@ -67,7 +69,7 @@ action :create do
 
     # Set home to location in data bag,
     # or a reasonable default ($home_basedir/$user).
-    home_dir = user[:home] || "#{home_basedir}/#{username}"
+    home_dir = user[:home] || "#{new_resource.home_base || home_basedir}/#{username}"
 
     # check whether home dir is null
     manage_home = user[:manage_home] != false && manage_home_files?(home_dir)
@@ -99,6 +101,7 @@ action :create do
       action :nothing
     end
 
+    selected_shell = resolve_shell(user[:shell])
     # Create user object.
     # Do NOT try to manage null home directories.
     user username do
@@ -108,7 +111,7 @@ action :create do
       else
         gid get_default_group(user)
       end
-      shell shell_is_valid?(user[:shell]) ? user[:shell] : '/bin/sh'
+      shell shell_is_valid?(selected_shell) ? selected_shell : '/bin/sh'
       comment user[:comment]
       password user[:password] if user[:password]
       salt user[:salt] if user[:salt]
@@ -219,6 +222,7 @@ action :create do
 end
 
 action :remove do
+  validate_users!
   new_resource.users.each do |user|
     next unless (user[:groups].include? new_resource.group_name) && (user[:action] == 'remove' unless user[:action].nil?)
 
@@ -235,6 +239,25 @@ end
 action_class do
   include ::Users::Helpers
   include ::Users::OsxHelper
+
+  def validate_users!
+    if new_resource.data_bag && new_resource.users.empty?
+      Chef::Log.warn('users_manage does not search data_bag automatically. Please pass search results to the users property.')
+    end
+    new_resource.users.each_with_index do |entry, index|
+      unless entry.respond_to?(:keys) && entry[:groups].is_a?(Array)
+        raise ArgumentError, "users[#{index}] must supply a groups array"
+      end
+      raise ArgumentError, "users[#{index}] requires username or id" if (entry[:username] || entry[:id]).to_s.strip.empty?
+    end
+  end
+
+  def resolve_shell(value)
+    return value unless value.is_a?(Hash)
+
+    shells = value.transform_keys(&:to_s)
+    shells[node['platform']] || shells[node['platform_family']] || shells['default']
+  end
 
   def removable_home?(username)
     manage_home_files?(::Etc.getpwnam(username).dir)
